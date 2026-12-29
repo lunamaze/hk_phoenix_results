@@ -125,3 +125,80 @@ body {
   color: #b00020;
   font-variant-numeric: tabular-nums;
 }
+
+.playerLink {
+  color: #1d4ed8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.playerLink:hover {
+  text-decoration: underline;
+}
+
+.backLink {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #1d4ed8;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.inProgressTag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #fff1c2;
+  color: #7a5600;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.muted {
+  color: #5b6476;
+}
+
+.tableWrapSpaced {
+  margin-top: 10px;
+}
+
+.diffPos {
+  color: #0f7a3d;
+  font-weight: 600;
+}
+
+.diffNeg {
+  color: #b00020;
+  font-weight: 600;
+}
+
+.seasonTable {
+  min-width: 620px;
+}
+
+.seasonTable th,
+.seasonTable td {
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table tbody tr.rankGold td,
+.table tbody tr.rankGold:hover td {
+  background: #fdf6d3;
+}
+
+.table tbody tr.rankSilver td,
+.table tbody tr.rankSilver:hover td {
+  background: #eef1f5;
+}
+
+.table tbody tr.rankBronze td,
+.table tbody tr.rankBronze:hover td {
+  background: #f8e7d8;
+}

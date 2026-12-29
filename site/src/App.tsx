@@ -1,41 +1,10 @@
-import { useMemo, useState } from 'react'
-
-type PlayerMappingRow = {
-  player_id: string
-  nickname: string
-  player_id_new?: string | null
-}
-
-type MatchRow = {
-  year: number
-  phase?: 'Regular' | 'Semi-Final' | 'Final'
-  round_name: string
-  table_name: string
-  match_no: number
-  e_player_id: string
-  e_score: number
-  e_penalty: number
-  e_rank?: number
-  s_player_id: string
-  s_score: number
-  s_penalty: number
-  s_rank?: number
-  w_player_id: string
-  w_score: number
-  w_penalty: number
-  w_rank?: number
-  n_player_id: string
-  n_score: number
-  n_penalty: number
-  n_rank?: number
-}
-
-type DataFile = {
-  generated_at: string
-  years: number[]
-  player_mapping: PlayerMappingRow[]
-  matches: MatchRow[]
-}
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from './Link'
+import { PlayerPage } from './PlayerPage'
+import { formatHongKongTime, formatNumber } from './format'
+import { buildDirectory, type Directory } from './players'
+import { parseRoute, playerPath } from './router'
+import type { DataFile } from './types'
 
 type PlayerStats = {
   player_id: string
@@ -50,13 +19,6 @@ type PlayerStats = {
   tie_first: number
   tie_second: number
   tie_third: number
-}
-
-function formatNumber(n: number): string {
-  const fixed = n.toFixed(2)
-  if (fixed.endsWith('.00')) return fixed.slice(0, -3)
-  if (fixed.endsWith('0')) return fixed.slice(0, -1)
-  return fixed
 }
 
 function formatPercent(value: number): string {
@@ -101,6 +63,35 @@ function getScoreAfterPenalty(score: number, penalty: number): number {
 }
 
 export default function App({ data }: { data: DataFile }) {
+  const [pathname, setPathname] = useState(() => window.location.pathname)
+
+  useEffect(() => {
+    const handlePopState = () => setPathname(window.location.pathname)
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const directory = useMemo(() => buildDirectory(data), [data])
+  const route = parseRoute(pathname)
+
+  useEffect(() => {
+    if (route.kind === 'player') {
+      const playerId = directory.resolve(route.name)
+      document.title = playerId
+        ? `${directory.nameOf(playerId)} · 香港鳳凰位戰`
+        : '找不到球員 · 香港鳳凰位戰'
+    } else {
+      document.title = '香港鳳凰位戰通算成績'
+    }
+  }, [directory, route])
+
+  if (route.kind === 'player') {
+    return <PlayerPage data={data} directory={directory} name={route.name} />
+  }
+  return <HomeView data={data} directory={directory} />
+}
+
+function HomeView({ data, directory }: { data: DataFile; directory: Directory }) {
   const [selectedYears, setSelectedYears] = useState<number[]>([...data.years].sort((a, b) => b - a))
   const [selectedPhases, setSelectedPhases] = useState<Array<'Regular' | 'Semi-Final' | 'Final'>>([
     'Regular',
@@ -108,26 +99,6 @@ export default function App({ data }: { data: DataFile }) {
     'Final',
   ])
   const [splitTies, setSplitTies] = useState<boolean>(false)
-
-  const canonicalIdByNewId = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const row of data.player_mapping) {
-      if (row.player_id_new && row.player_id_new.startsWith('#')) {
-        m.set(row.player_id_new, row.player_id)
-      }
-    }
-    return m
-  }, [data.player_mapping])
-
-  const nicknameByCanonicalId = useMemo(() => {
-    const m = new Map<string, string>()
-    for (const row of data.player_mapping) m.set(row.player_id, row.nickname)
-    return m
-  }, [data.player_mapping])
-
-  function canonicalizeId(player_id: string): string {
-    return canonicalIdByNewId.get(player_id) ?? player_id
-  }
 
   const filteredMatches = useMemo(() => {
     const years = new Set(selectedYears)
@@ -141,10 +112,9 @@ export default function App({ data }: { data: DataFile }) {
     function ensure(player_id: string): PlayerStats {
       const existing = acc.get(player_id)
       if (existing) return existing
-      const nickname = nicknameByCanonicalId.get(player_id) ?? player_id
       const fresh: PlayerStats = {
         player_id,
-        nickname,
+        nickname: directory.nameOf(player_id),
         matches: 0,
         total_score: 0,
         total_penalty: 0,
@@ -186,7 +156,7 @@ export default function App({ data }: { data: DataFile }) {
 
       for (const p of seats) {
         if (!p.player_id?.startsWith('#')) continue
-        const canonical_id = canonicalizeId(p.player_id)
+        const canonical_id = directory.canonicalize(p.player_id)
         const s = ensure(canonical_id)
         s.matches += 1
         s.total_score += p.score
@@ -217,16 +187,23 @@ export default function App({ data }: { data: DataFile }) {
     })
 
     return list
-  }, [canonicalIdByNewId, filteredMatches, nicknameByCanonicalId])
+  }, [directory, filteredMatches])
 
   const yearsSorted = useMemo(() => [...data.years].sort((a, b) => b - a), [data.years])
+  const updatedAt = data.updated_at ?? data.generated_at
+  const updatedDisplay = formatHongKongTime(updatedAt)
 
   return (
     <div className="page">
       <header className="header">
         <div className="title">香港鳳凰位戰通算成績</div>
         <div className="sub">
-          Generated: {data.generated_at} · Matches: {filteredMatches.length}
+          {updatedDisplay ? (
+            <>
+              最後更新：<span title={updatedAt}>{updatedDisplay}（HKT）</span> ·{' '}
+            </>
+          ) : null}
+          Matches: {filteredMatches.length}
         </div>
       </header>
 
@@ -312,7 +289,11 @@ export default function App({ data }: { data: DataFile }) {
               {stats.map((s, idx) => (
                 <tr key={s.player_id}>
                   <td>{idx + 1}</td>
-                  <td>{s.nickname}</td>
+                  <td>
+                    <Link to={playerPath(s.nickname)} className="playerLink">
+                      {s.nickname}
+                    </Link>
+                  </td>
                   <td className="num">{formatNumber(s.total_score)}</td>
                   <td className="num">{formatNumber(computeRankPoints(s))}</td>
                   <td className="num">{formatNumber(s.total_score - computeRankPoints(s) + s.total_penalty)}</td>

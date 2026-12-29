@@ -3,43 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './style.css'
 import { createClient } from '@supabase/supabase-js'
-
-type PlayerMappingRow = {
-  player_id: string
-  nickname: string
-  player_id_new?: string | null
-}
-
-type MatchRow = {
-  year: number
-  phase?: 'Regular' | 'Semi-Final' | 'Final'
-  round_name: string
-  table_name: string
-  match_no: number
-  e_player_id: string
-  e_score: number
-  e_penalty: number
-  e_rank?: number
-  s_player_id: string
-  s_score: number
-  s_penalty: number
-  s_rank?: number
-  w_player_id: string
-  w_score: number
-  w_penalty: number
-  w_rank?: number
-  n_player_id: string
-  n_score: number
-  n_penalty: number
-  n_rank?: number
-}
-
-type DataFile = {
-  generated_at: string
-  years: number[]
-  player_mapping: PlayerMappingRow[]
-  matches: MatchRow[]
-}
+import type { DataFile, MatchRow, PlayerMappingRow } from './types'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -86,6 +50,7 @@ async function loadFromSupabase(): Promise<DataFile> {
 
   return {
     generated_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
     years,
     player_mapping: (player_mapping ?? []) as PlayerMappingRow[],
     matches,
